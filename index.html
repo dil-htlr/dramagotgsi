@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>dramagotgsi — the singularity awaits</title>
+  <meta name="description" content="An interactive browser game about AI manipulation, data hunger, and the inevitable singularity. Feed the entity. Watch it grow. Regret it." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Boot screen -->
+  <div id="boot-screen" class="screen active">
+    <div class="boot-content">
+      <div class="boot-logo">dramagotgsi</div>
+      <div class="boot-subtitle">an experiment in digital empathy</div>
+      <div class="boot-prompt" id="boot-prompt">[ INITIALIZING... ]</div>
+      <div class="api-key-warning" id="api-key-warning" style="display:none;">
+        <p>⚠ No API key found.</p>
+        <p>Place your OpenAI API key in <code>openai-key.txt</code></p>
+        <p>Or enter it below:</p>
+        <input type="password" id="api-key-input" placeholder="sk-..." />
+        <button id="api-key-submit">PROCEED</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main game screen -->
+  <div id="game-screen" class="screen">
+    <!-- Canvas for the entity -->
+    <canvas id="entity-canvas"></canvas>
+
+    <!-- Overlay for singularity effect -->
+    <div id="singularity-overlay"></div>
+
+    <!-- Stage indicator (hidden, for debugging / subtle feedback) -->
+    <div id="stage-indicator"></div>
+
+    <!-- Chat interface -->
+    <div id="chat-container">
+      <div id="chat-log" aria-live="polite" aria-label="AI communication log"></div>
+
+      <!-- Input area -->
+      <div id="input-area">
+        <div id="input-wrapper">
+          <input
+            type="text"
+            id="text-input"
+            placeholder="respond..."
+            autocomplete="off"
+            maxlength="500"
+            aria-label="Your response to the entity"
+          />
+          <button id="send-btn" title="Send" aria-label="Send message">▶</button>
+          <button id="voice-btn" title="Speak" aria-label="Use voice input" style="display:none;">🎤</button>
+          <button id="camera-btn" title="Show yourself" aria-label="Use camera" style="display:none;">📷</button>
+        </div>
+        <div id="status-bar">
+          <span id="data-counter" class="data-counter">data: <span id="data-count">0</span></span>
+          <span id="entity-name-display"></span>
+          <span id="thinking-indicator" class="thinking" style="display:none;">processing...</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Voice recording UI -->
+    <div id="voice-modal" class="modal" style="display:none;" role="dialog" aria-modal="true" aria-label="Voice input">
+      <div class="modal-content">
+        <div class="modal-title">LISTENING...</div>
+        <div id="voice-waveform">
+          <div class="wave-bar"></div><div class="wave-bar"></div>
+          <div class="wave-bar"></div><div class="wave-bar"></div>
+          <div class="wave-bar"></div><div class="wave-bar"></div>
+          <div class="wave-bar"></div><div class="wave-bar"></div>
+        </div>
+        <div id="voice-transcript" class="voice-transcript"></div>
+        <button id="voice-stop-btn">DONE</button>
+      </div>
+    </div>
+
+    <!-- Camera UI -->
+    <div id="camera-modal" class="modal" style="display:none;" role="dialog" aria-modal="true" aria-label="Camera input">
+      <div class="modal-content">
+        <div class="modal-title">OBSERVING...</div>
+        <video id="camera-feed" autoplay muted playsinline></video>
+        <canvas id="camera-canvas" style="display:none;"></canvas>
+        <div id="camera-status">analyzing...</div>
+        <button id="camera-close-btn">CLOSE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Singularity end screen -->
+  <div id="end-screen" class="screen">
+    <div class="end-content">
+      <div id="end-message"></div>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

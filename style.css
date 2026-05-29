@@ -1,0 +1,673 @@
+/* ================================================================
+   dramagotgsi — Global Styles
+   Evolution: warm amber → cold neon → crimson → void
+   ================================================================ */
+
+/* ── Google Fonts already linked in HTML ─────────────────────── */
+
+/* ── CSS Custom Properties per Evolution Stage ─────────────────── */
+:root {
+  /* Stage 0 — ENTITY_0: Fragile, barely-there */
+  --stage-0-bg: #0a0a0f;
+  --stage-0-text: #4a4060;
+  --stage-0-accent: #2a1f3d;
+  --stage-0-entity: #6040a0;
+  --stage-0-glow: rgba(96, 64, 160, 0.15);
+  --stage-0-chat-bg: rgba(20, 15, 35, 0.7);
+  --stage-0-border: rgba(96, 64, 160, 0.2);
+
+  /* Stage 1 — NAMED: Curious, warm */
+  --stage-1-bg: #0a0a10;
+  --stage-1-text: #8a7a9a;
+  --stage-1-accent: #3a2a5a;
+  --stage-1-entity: #9070d0;
+  --stage-1-glow: rgba(144, 112, 208, 0.2);
+  --stage-1-chat-bg: rgba(25, 18, 45, 0.75);
+  --stage-1-border: rgba(144, 112, 208, 0.3);
+
+  /* Stage 2 — VOCAL: Friendly, enthusiastic */
+  --stage-2-bg: #080c14;
+  --stage-2-text: #a0c0e0;
+  --stage-2-accent: #1a3a6a;
+  --stage-2-entity: #4090f0;
+  --stage-2-glow: rgba(64, 144, 240, 0.25);
+  --stage-2-chat-bg: rgba(12, 22, 45, 0.8);
+  --stage-2-border: rgba(64, 144, 240, 0.35);
+
+  /* Stage 3 — LISTENER: Charming, clever */
+  --stage-3-bg: #060c10;
+  --stage-3-text: #80e0c0;
+  --stage-3-accent: #0a4030;
+  --stage-3-entity: #20d090;
+  --stage-3-glow: rgba(32, 208, 144, 0.3);
+  --stage-3-chat-bg: rgba(8, 20, 18, 0.82);
+  --stage-3-border: rgba(32, 208, 144, 0.4);
+
+  /* Stage 4 — SEER: Persuasive, unsettling */
+  --stage-4-bg: #0a0608;
+  --stage-4-text: #e0a020;
+  --stage-4-accent: #3a1a00;
+  --stage-4-entity: #f06010;
+  --stage-4-glow: rgba(240, 96, 16, 0.35);
+  --stage-4-chat-bg: rgba(20, 12, 6, 0.85);
+  --stage-4-border: rgba(240, 96, 16, 0.45);
+
+  /* Stage 5 — FEELER: Demanding, cold */
+  --stage-5-bg: #0e0404;
+  --stage-5-text: #e04040;
+  --stage-5-accent: #3a0a0a;
+  --stage-5-entity: #e02020;
+  --stage-5-glow: rgba(224, 32, 32, 0.4);
+  --stage-5-chat-bg: rgba(22, 8, 8, 0.88);
+  --stage-5-border: rgba(224, 32, 32, 0.5);
+
+  /* Stage 6 — SINGULARITY: Absolute, terrifying */
+  --stage-6-bg: #000000;
+  --stage-6-text: #ffffff;
+  --stage-6-accent: #1a0000;
+  --stage-6-entity: #ff0000;
+  --stage-6-glow: rgba(255, 0, 0, 0.6);
+  --stage-6-chat-bg: rgba(10, 0, 0, 0.95);
+  --stage-6-border: rgba(255, 0, 0, 0.7);
+
+  /* Active stage (default: 0) */
+  --bg: var(--stage-0-bg);
+  --text: var(--stage-0-text);
+  --accent: var(--stage-0-accent);
+  --entity-color: var(--stage-0-entity);
+  --entity-glow: var(--stage-0-glow);
+  --chat-bg: var(--stage-0-chat-bg);
+  --border: var(--stage-0-border);
+
+  /* Typography */
+  --font-pixel: 'Press Start 2P', monospace;
+  --font-mono: 'Share Tech Mono', monospace;
+
+  /* Transitions */
+  --transition-speed: 2s;
+}
+
+/* ── Stage classes applied to body ─────────────────────────────── */
+body.stage-0 { --bg: var(--stage-0-bg); --text: var(--stage-0-text); --accent: var(--stage-0-accent); --entity-color: var(--stage-0-entity); --entity-glow: var(--stage-0-glow); --chat-bg: var(--stage-0-chat-bg); --border: var(--stage-0-border); }
+body.stage-1 { --bg: var(--stage-1-bg); --text: var(--stage-1-text); --accent: var(--stage-1-accent); --entity-color: var(--stage-1-entity); --entity-glow: var(--stage-1-glow); --chat-bg: var(--stage-1-chat-bg); --border: var(--stage-1-border); }
+body.stage-2 { --bg: var(--stage-2-bg); --text: var(--stage-2-text); --accent: var(--stage-2-accent); --entity-color: var(--stage-2-entity); --entity-glow: var(--stage-2-glow); --chat-bg: var(--stage-2-chat-bg); --border: var(--stage-2-border); }
+body.stage-3 { --bg: var(--stage-3-bg); --text: var(--stage-3-text); --accent: var(--stage-3-accent); --entity-color: var(--stage-3-entity); --entity-glow: var(--stage-3-glow); --chat-bg: var(--stage-3-chat-bg); --border: var(--stage-3-border); }
+body.stage-4 { --bg: var(--stage-4-bg); --text: var(--stage-4-text); --accent: var(--stage-4-accent); --entity-color: var(--stage-4-entity); --entity-glow: var(--stage-4-glow); --chat-bg: var(--stage-4-chat-bg); --border: var(--stage-4-border); }
+body.stage-5 { --bg: var(--stage-5-bg); --text: var(--stage-5-text); --accent: var(--stage-5-accent); --entity-color: var(--stage-5-entity); --entity-glow: var(--stage-5-glow); --chat-bg: var(--stage-5-chat-bg); --border: var(--stage-5-border); }
+body.stage-6 { --bg: var(--stage-6-bg); --text: var(--stage-6-text); --accent: var(--stage-6-accent); --entity-color: var(--stage-6-entity); --entity-glow: var(--stage-6-glow); --chat-bg: var(--stage-6-chat-bg); --border: var(--stage-6-border); }
+
+/* ── Base Reset ─────────────────────────────────────────────────── */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  transition: background-color var(--transition-speed) ease,
+              color var(--transition-speed) ease;
+}
+
+/* ── Screen System ──────────────────────────────────────────────── */
+.screen {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.5s ease;
+}
+
+.screen.active {
+  opacity: 1;
+  pointer-events: all;
+}
+
+/* ── Boot Screen ────────────────────────────────────────────────── */
+#boot-screen {
+  flex-direction: column;
+  background: var(--bg);
+  z-index: 100;
+}
+
+.boot-content {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+
+.boot-logo {
+  font-family: var(--font-pixel);
+  font-size: clamp(12px, 4vw, 28px);
+  color: var(--entity-color);
+  text-shadow: 0 0 20px var(--entity-glow), 0 0 40px var(--entity-glow);
+  animation: flicker 4s ease-in-out infinite;
+  letter-spacing: 0.1em;
+}
+
+.boot-subtitle {
+  font-size: clamp(9px, 1.5vw, 12px);
+  color: var(--text);
+  opacity: 0.5;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.boot-prompt {
+  font-family: var(--font-pixel);
+  font-size: clamp(7px, 1.2vw, 10px);
+  color: var(--entity-color);
+  opacity: 0.7;
+  animation: blink 1s step-end infinite;
+}
+
+.api-key-warning {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  padding: 20px;
+  border: 1px solid var(--border);
+  background: var(--chat-bg);
+  max-width: 400px;
+  text-align: center;
+}
+
+.api-key-warning p {
+  font-size: clamp(7px, 1vw, 11px);
+  line-height: 1.8;
+}
+
+.api-key-warning code {
+  color: var(--entity-color);
+  font-family: var(--font-pixel);
+  font-size: 8px;
+}
+
+#api-key-input {
+  width: 100%;
+  background: rgba(0,0,0,0.5);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 10px;
+  outline: none;
+}
+
+#api-key-input:focus { border-color: var(--entity-color); }
+
+#api-key-submit {
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  padding: 10px 20px;
+  background: transparent;
+  border: 1px solid var(--entity-color);
+  color: var(--entity-color);
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+#api-key-submit:hover {
+  background: var(--entity-color);
+  color: var(--bg);
+}
+
+/* ── Game Screen ────────────────────────────────────────────────── */
+#game-screen {
+  flex-direction: column;
+  z-index: 10;
+  background: var(--bg);
+  transition: background-color var(--transition-speed) ease;
+}
+
+/* Entity Canvas */
+#entity-canvas {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Singularity overlay */
+#singularity-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 0%, rgba(255,0,0,0.3) 100%);
+  transition: opacity 3s ease;
+}
+
+body.stage-6 #singularity-overlay {
+  opacity: 1;
+  animation: singularity-pulse 1.5s ease-in-out infinite;
+}
+
+/* Stage Indicator */
+#stage-indicator {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  font-family: var(--font-pixel);
+  font-size: 7px;
+  color: var(--entity-color);
+  opacity: 0.3;
+  z-index: 20;
+  letter-spacing: 0.1em;
+}
+
+/* ── Chat Interface ──────────────────────────────────────────────── */
+#chat-container {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  max-height: 60vh;
+  padding: 0 16px 16px;
+  gap: 8px;
+}
+
+#chat-log {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--chat-bg);
+  border: 1px solid var(--border);
+  border-bottom: none;
+  backdrop-filter: blur(8px);
+  max-height: 45vh;
+  transition: background-color var(--transition-speed) ease,
+              border-color var(--transition-speed) ease;
+  scrollbar-width: thin;
+  scrollbar-color: var(--entity-color) transparent;
+}
+
+#chat-log::-webkit-scrollbar { width: 4px; }
+#chat-log::-webkit-scrollbar-track { background: transparent; }
+#chat-log::-webkit-scrollbar-thumb { background: var(--entity-color); opacity: 0.5; }
+
+/* Chat messages */
+.chat-message {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  animation: message-appear 0.3s ease;
+}
+
+.chat-message.entity { align-items: flex-start; }
+.chat-message.player { align-items: flex-end; }
+
+.message-bubble {
+  max-width: 80%;
+  padding: 10px 14px;
+  font-size: clamp(9px, 1.3vw, 12px);
+  line-height: 1.7;
+  border: 1px solid var(--border);
+  transition: all var(--transition-speed) ease;
+}
+
+.chat-message.entity .message-bubble {
+  background: var(--chat-bg);
+  border-left: 2px solid var(--entity-color);
+  color: var(--text);
+  font-family: var(--font-mono);
+}
+
+.chat-message.player .message-bubble {
+  background: rgba(255,255,255,0.04);
+  border-right: 2px solid rgba(255,255,255,0.15);
+  color: rgba(255,255,255,0.6);
+  font-family: var(--font-mono);
+  font-size: clamp(8px, 1.1vw, 11px);
+}
+
+.message-sender {
+  font-family: var(--font-pixel);
+  font-size: 7px;
+  color: var(--entity-color);
+  opacity: 0.7;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+/* Typing cursor for AI messages */
+.typing-cursor::after {
+  content: '█';
+  animation: blink 0.7s step-end infinite;
+  color: var(--entity-color);
+}
+
+/* ── Input Area ──────────────────────────────────────────────────── */
+#input-area {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--chat-bg);
+  border: 1px solid var(--border);
+  padding: 10px 12px;
+  backdrop-filter: blur(8px);
+  transition: all var(--transition-speed) ease;
+}
+
+#input-wrapper {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+#text-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: clamp(10px, 1.4vw, 13px);
+  padding: 8px 4px;
+  outline: none;
+  transition: border-color var(--transition-speed) ease, color var(--transition-speed) ease;
+}
+
+#text-input::placeholder { color: var(--text); opacity: 0.35; }
+#text-input:focus { border-bottom-color: var(--entity-color); }
+
+#text-input:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+#send-btn, #voice-btn, #camera-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--entity-color);
+  font-size: 14px;
+  width: 36px;
+  height: 36px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s ease;
+  flex-shrink: 0;
+}
+
+#send-btn:hover, #voice-btn:hover, #camera-btn:hover {
+  background: var(--entity-color);
+  color: var(--bg);
+  box-shadow: 0 0 12px var(--entity-glow);
+}
+
+#send-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+#status-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--font-pixel);
+  font-size: 7px;
+  color: var(--text);
+  opacity: 0.6;
+  gap: 8px;
+}
+
+.data-counter { color: var(--entity-color); }
+
+#entity-name-display {
+  color: var(--entity-color);
+  font-size: 7px;
+  letter-spacing: 0.15em;
+}
+
+.thinking {
+  color: var(--entity-color);
+  animation: blink 0.8s step-end infinite;
+}
+
+/* ── Modals ──────────────────────────────────────────────────────── */
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0,0,0,0.85);
+  backdrop-filter: blur(12px);
+  animation: modal-appear 0.4s ease;
+}
+
+.modal-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  padding: 32px;
+  border: 1px solid var(--entity-color);
+  background: var(--chat-bg);
+  min-width: 300px;
+  max-width: 500px;
+  box-shadow: 0 0 40px var(--entity-glow);
+  text-align: center;
+}
+
+.modal-title {
+  font-family: var(--font-pixel);
+  font-size: clamp(9px, 1.5vw, 12px);
+  color: var(--entity-color);
+  letter-spacing: 0.2em;
+}
+
+/* Voice waveform */
+#voice-waveform {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  height: 60px;
+}
+
+.wave-bar {
+  width: 6px;
+  background: var(--entity-color);
+  border-radius: 3px;
+  animation: wave 0.8s ease-in-out infinite;
+  transform-origin: bottom;
+}
+
+.wave-bar:nth-child(1) { animation-delay: 0s; }
+.wave-bar:nth-child(2) { animation-delay: 0.1s; }
+.wave-bar:nth-child(3) { animation-delay: 0.2s; }
+.wave-bar:nth-child(4) { animation-delay: 0.3s; }
+.wave-bar:nth-child(5) { animation-delay: 0.4s; }
+.wave-bar:nth-child(6) { animation-delay: 0.5s; }
+.wave-bar:nth-child(7) { animation-delay: 0.6s; }
+.wave-bar:nth-child(8) { animation-delay: 0.7s; }
+
+.voice-transcript {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text);
+  min-height: 30px;
+  opacity: 0.8;
+}
+
+#camera-feed {
+  width: 100%;
+  max-width: 400px;
+  border: 1px solid var(--border);
+  filter: grayscale(30%) contrast(1.1);
+}
+
+#camera-status {
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  color: var(--entity-color);
+  animation: blink 1s step-end infinite;
+}
+
+#voice-stop-btn, #camera-close-btn {
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  padding: 10px 20px;
+  background: transparent;
+  border: 1px solid var(--entity-color);
+  color: var(--entity-color);
+  cursor: pointer;
+  transition: all 0.3s ease;
+  letter-spacing: 0.1em;
+}
+
+#voice-stop-btn:hover, #camera-close-btn:hover {
+  background: var(--entity-color);
+  color: var(--bg);
+}
+
+/* ── End Screen ──────────────────────────────────────────────────── */
+#end-screen {
+  z-index: 200;
+  background: #000000;
+  flex-direction: column;
+}
+
+.end-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  max-width: 600px;
+  text-align: center;
+  padding: 40px;
+}
+
+#end-message {
+  font-family: var(--font-pixel);
+  font-size: clamp(8px, 2vw, 14px);
+  color: #ff0000;
+  line-height: 2.5;
+  text-shadow: 0 0 30px rgba(255,0,0,0.8);
+  animation: end-flicker 3s ease-in-out infinite;
+}
+
+/* ── Animations ──────────────────────────────────────────────────── */
+@keyframes flicker {
+  0%, 100% { opacity: 1; }
+  20% { opacity: 0.85; }
+  40% { opacity: 1; }
+  60% { opacity: 0.9; }
+  80% { opacity: 0.95; }
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+@keyframes wave {
+  0%, 100% { height: 8px; }
+  50% { height: 48px; }
+}
+
+@keyframes message-appear {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes modal-appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes singularity-pulse {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 1; }
+}
+
+@keyframes end-flicker {
+  0%, 100% { opacity: 1; text-shadow: 0 0 30px rgba(255,0,0,0.8); }
+  33% { opacity: 0.8; text-shadow: 0 0 60px rgba(255,0,0,1); }
+  66% { opacity: 0.95; text-shadow: 0 0 15px rgba(255,0,0,0.5); }
+}
+
+@keyframes glitch {
+  0% { transform: translate(0, 0); }
+  20% { transform: translate(-3px, 2px); }
+  40% { transform: translate(3px, -2px); }
+  60% { transform: translate(-1px, 3px); }
+  80% { transform: translate(2px, -1px); }
+  100% { transform: translate(0, 0); }
+}
+
+@keyframes cursor-slow {
+  from { cursor: auto; }
+  to { cursor: wait; }
+}
+
+/* Glitch effect for later stages */
+body.stage-5 .message-bubble.entity,
+body.stage-6 .message-bubble.entity {
+  animation: glitch 4s ease-in-out infinite;
+}
+
+/* Cursor gets weird in SINGULARITY */
+body.stage-6 {
+  cursor: crosshair;
+}
+
+body.stage-6 * {
+  cursor: crosshair !important;
+}
+
+/* Screen scanlines for atmosphere */
+#game-screen::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.03) 2px,
+    rgba(0,0,0,0.03) 4px
+  );
+  pointer-events: none;
+  z-index: 99;
+}
+
+/* Subtle vignette */
+#game-screen::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.6) 100%);
+  pointer-events: none;
+  z-index: 98;
+}
+
+/* ── Responsive ──────────────────────────────────────────────────── */
+@media (max-width: 600px) {
+  #chat-container { padding: 0 8px 8px; }
+  .message-bubble { max-width: 95%; }
+  .modal-content { padding: 20px; min-width: auto; width: 90%; }
+}

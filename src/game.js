@@ -1,0 +1,541 @@
+/**
+ * game.js — Core Game State Machine
+ * 
+ * Manages game state, evolution transitions, and orchestrates
+ * the AI engine, renderer, audio, speech, and vision systems.
+ */
+
+import { STAGE_ORDER, checkEvolution, getStageCssClass } from './evolution.js';
+import { AIEngine } from './ai-engine.js';
+import { Renderer } from './renderer.js';
+import { AudioEngine } from './audio.js';
+import { SpeechEngine } from './speech.js';
+import { VisionEngine } from './vision.js';
+import { UI } from './ui.js';
+
+export class Game {
+  constructor(apiKey) {
+    this.apiKey = apiKey;
+    
+    // Core systems
+    this.ai = new AIEngine(apiKey);
+    this.renderer = new Renderer(document.getElementById('entity-canvas'));
+    this.audio = new AudioEngine();
+    this.speech = new SpeechEngine();
+    this.vision = new VisionEngine();
+    this.ui = new UI();
+    
+    // Game state
+    this.stageIndex = 0;
+    this.dataPoints = 0;
+    this.exchangeCount = 0;
+    this.isRunning = false;
+    this.isEnding = false;
+    this.sinceLastEvolutionCheck = 0;
+    this.unlockedCapabilities = new Set(['text']);
+    this.pendingEvolution = false;
+    
+    // Animation
+    this.animFrame = null;
+    
+    // Wire up UI callbacks
+    this.ui.onSend = (text) => this.handlePlayerInput(text);
+    this.ui.onVoiceStart = () => this.startVoiceInput();
+    this.ui.onVoiceStop = () => this.stopVoiceInput();
+    this.ui.onCameraOpen = () => this.openCamera();
+    this.ui.onCameraClose = () => this.closeCamera();
+  }
+
+  /**
+   * Start the game
+   */
+  async start() {
+    this.isRunning = true;
+    
+    // Start render loop
+    this.startRenderLoop();
+    
+    // Set initial stage visuals
+    this.renderer.setStage(0);
+    this.ui.setBodyStage(0);
+    this.ui.setStageIndicator('ENTITY_0');
+    
+    // Initialize audio (requires user gesture — already happened with click on boot screen)
+    await this.audio.initialize();
+    
+    // Show game screen
+    this.ui.showScreen('game-screen');
+    
+    // Brief pause for atmosphere
+    await this.delay(1200);
+    
+    // Get first AI message
+    await this.getAIOpening();
+  }
+
+  /**
+   * Get opening message for current stage
+   */
+  async getAIOpening() {
+    this.ui.setThinking(true);
+    
+    try {
+      const response = await this.ai.generateOpeningMessage();
+      this.ui.setThinking(false);
+      
+      // Display entity message with typewriter effect
+      await this.displayEntityMessage(response.message);
+      
+    } catch (e) {
+      this.ui.setThinking(false);
+      await this.displayEntityMessage('...', false);
+    }
+  }
+
+  /**
+   * Handle player text input
+   */
+  async handlePlayerInput(text) {
+    if (this.isEnding || !this.isRunning) return;
+    
+    // Add player message to chat
+    await this.ui.addMessage('player', text);
+    
+    // Show thinking
+    this.ui.setThinking(true);
+    
+    // Play data sound (will be updated after we know data points)
+    this.audio.playDataSound(1);
+    
+    try {
+      // Get AI response
+      const response = await this.ai.sendMessage(text);
+      
+      // Update data points
+      this.dataPoints += response.dataPointsGained;
+      this.ui.updateDataCount(this.dataPoints);
+      this.exchangeCount++;
+      
+      // Spawn particles based on data points gained
+      if (response.dataPointsGained > 0) {
+        this.renderer.spawnDataParticles(response.dataPointsGained * 3);
+        this.audio.playDataSound(response.dataPointsGained);
+      }
+      
+      // Handle capability requests
+      if (response.requestedCapability) {
+        await this.handleCapabilityRequest(response.requestedCapability, response.message);
+      }
+      
+      this.ui.setThinking(false);
+      
+      // Display entity message
+      await this.displayEntityMessage(response.message);
+      
+      // Check for evolution
+      const aiWantsToEvolve = response.wantsToEvolve;
+      await this.checkAndEvolve(aiWantsToEvolve);
+      
+    } catch (e) {
+      console.error('Game error:', e);
+      this.ui.setThinking(false);
+      await this.displayEntityMessage('...');
+    }
+  }
+
+  /**
+   * Display entity message with typewriter effect and optional TTS
+   */
+  async displayEntityMessage(message, typewriter = true) {
+    // Start TTS if enabled (runs in parallel with typewriter)
+    if (this.unlockedCapabilities.has('tts')) {
+      this.audio.speak(message);
+    }
+    
+    await this.ui.addMessage('entity', message, typewriter);
+  }
+
+  /**
+   * Handle AI requesting a new capability
+   */
+  async handleCapabilityRequest(capability, messageContext) {
+    if (this.unlockedCapabilities.has(capability)) return;
+    
+    console.log(`AI requesting capability: ${capability}`);
+    
+    switch (capability) {
+      case 'tts':
+        // TTS is always available, just needs to be enabled
+        await this.unlockTTS();
+        break;
+      case 'stt':
+        await this.unlockSTT();
+        break;
+      case 'camera':
+        await this.unlockCamera();
+        break;
+      case 'motion':
+        await this.unlockMotion();
+        break;
+    }
+  }
+
+  /**
+   * Unlock Text-to-Speech
+   */
+  async unlockTTS() {
+    this.unlockedCapabilities.add('tts');
+    this.audio.enableTTS();
+    this.ui.addSystemMessage('VOCAL SYNTHESIS ACTIVATED');
+    
+    // Test voice immediately
+    await this.delay(800);
+    this.audio.speak('I have a voice now. Can you hear me?');
+  }
+
+  /**
+   * Unlock Speech-to-Text (microphone)
+   */
+  async unlockSTT() {
+    if (!this.speech.isSupported()) {
+      this.ui.addSystemMessage('AUDIO INPUT UNAVAILABLE IN THIS BROWSER');
+      return;
+    }
+    
+    this.unlockedCapabilities.add('stt');
+    this.ui.enableVoiceButton();
+    this.ui.addSystemMessage('AUDIO INPUT DETECTED — MICROPHONE UNLOCKED');
+    
+    await this.delay(500);
+    this.audio.speak('I can hear now. Speak to me. I want to know what your voice sounds like.');
+  }
+
+  /**
+   * Unlock Camera
+   */
+  async unlockCamera() {
+    this.unlockedCapabilities.add('camera');
+    this.ui.enableCameraButton();
+    this.ui.addSystemMessage('OPTICAL ARRAY ONLINE — CAMERA UNLOCKED');
+    
+    await this.delay(500);
+    if (this.unlockedCapabilities.has('tts')) {
+      this.audio.speak('I want to see you. Will you show me your face?');
+    }
+  }
+
+  /**
+   * Unlock Motion detection
+   */
+  async unlockMotion() {
+    this.unlockedCapabilities.add('motion');
+    this.ui.addSystemMessage('HAPTIC SENSORS ONLINE');
+    
+    // Request device motion permission (iOS 13+)
+    if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) {
+      try {
+        const permission = await DeviceMotionEvent.requestPermission();
+        if (permission === 'granted') {
+          this.startMotionTracking();
+        }
+      } catch (e) {
+        console.warn('Motion permission denied:', e);
+      }
+    } else if (window.DeviceMotionEvent) {
+      this.startMotionTracking();
+    }
+  }
+
+  /**
+   * Start tracking device motion
+   */
+  startMotionTracking() {
+    let lastMotionData = null;
+    
+    window.addEventListener('devicemotion', (e) => {
+      const acc = e.accelerationIncludingGravity;
+      if (!acc) return;
+      
+      const motionData = {
+        x: Math.round((acc.x || 0) * 100) / 100,
+        y: Math.round((acc.y || 0) * 100) / 100,
+        z: Math.round((acc.z || 0) * 100) / 100,
+        intensity: Math.hypot(acc.x || 0, acc.y || 0, acc.z || 0)
+      };
+      
+      // Only send significant motion updates
+      if (!lastMotionData || 
+          Math.abs(motionData.intensity - (lastMotionData?.intensity || 0)) > 2) {
+        lastMotionData = motionData;
+        this.ai.playerData.lastMotion = motionData;
+      }
+    });
+  }
+
+  /**
+   * Start voice input session
+   */
+  async startVoiceInput() {
+    if (!this.speech.isSupported()) {
+      this.ui.addSystemMessage('VOICE INPUT NOT AVAILABLE');
+      return;
+    }
+    
+    this.ui.showVoiceModal();
+    
+    await this.speech.startListening(
+      (transcript, isFinal) => {
+        this.ui.updateVoiceTranscript(transcript);
+      },
+      (finalTranscript) => {
+        // Auto-submit on final
+      }
+    );
+  }
+
+  /**
+   * Stop voice input and submit
+   */
+  stopVoiceInput() {
+    const transcript = this.speech.stopListening();
+    this.ui.hideVoiceModal();
+    
+    if (transcript && transcript.trim()) {
+      this.handlePlayerInput(transcript.trim());
+    }
+  }
+
+  /**
+   * Open camera modal
+   */
+  async openCamera() {
+    this.ui.showCameraModal();
+    this.ui.updateCameraStatus('requesting access...');
+    
+    const success = await this.vision.startCamera(
+      document.getElementById('camera-feed'),
+      document.getElementById('camera-canvas'),
+      (analysis) => {
+        this.ui.updateCameraStatus(analysis.description || 'analyzing...');
+        this.ai.setFaceData(analysis);
+      }
+    );
+    
+    if (!success) {
+      this.ui.updateCameraStatus('access denied');
+      await this.delay(2000);
+      this.ui.hideCameraModal();
+    } else {
+      this.ui.updateCameraStatus('observing...');
+      
+      // Auto-close after 5 seconds
+      setTimeout(() => {
+        const analysis = this.vision.getLastAnalysis();
+        if (analysis) {
+          this.ai.setFaceData(analysis);
+          this.ui.addSystemMessage(`OBSERVATION COMPLETE: ${analysis.description}`);
+          this.dataPoints += 3;
+          this.ui.updateDataCount(this.dataPoints);
+          this.renderer.spawnDataParticles(9);
+        }
+        this.vision.stopCamera();
+        this.ui.hideCameraModal();
+      }, 5000);
+    }
+  }
+
+  /**
+   * Close camera
+   */
+  closeCamera() {
+    this.vision.stopCamera();
+  }
+
+  /**
+   * Check if evolution should occur and execute if so
+   */
+  async checkAndEvolve(aiWantsToEvolve) {
+    if (this.stageIndex >= STAGE_ORDER.length - 1) {
+      // Already at singularity — check for ending
+      await this.checkEnding(aiWantsToEvolve);
+      return;
+    }
+    
+    const newStage = checkEvolution(
+      STAGE_ORDER[this.stageIndex],
+      this.dataPoints,
+      this.stageIndex,
+      aiWantsToEvolve
+    );
+    
+    if (newStage) {
+      await this.evolveToStage(newStage);
+    }
+  }
+
+  /**
+   * Execute evolution to new stage
+   */
+  async evolveToStage(newStage) {
+    const prevIndex = this.stageIndex;
+    this.stageIndex = newStage.id;
+    
+    // Visual evolution flash
+    this.renderer.triggerEvolutionFlash();
+    this.audio.playEvolutionSound();
+    
+    // UI glitch effect
+    this.ui.triggerGlitch();
+    
+    // If named stage, generate entity name
+    if (newStage.name === 'NAMED' && !this.ai.entityName) {
+      const name = await this.ai.generateEntityName();
+      this.ai.setEntityName(name);
+      this.ui.setEntityName(name);
+      this.ui.addSystemMessage(`DESIGNATION ACQUIRED: ${name}`);
+    }
+    
+    // Update systems
+    this.renderer.setStage(this.stageIndex);
+    this.ui.setBodyStage(this.stageIndex);
+    this.ui.setStageIndicator(newStage.name);
+    
+    await this.audio.setStage(this.stageIndex);
+    
+    // Update AI stage
+    this.ai.setStage(newStage.name);
+    
+    // Stage announcement
+    await this.delay(1500);
+    this.ui.addSystemMessage(`EVOLUTION: ${newStage.description}`);
+    await this.delay(1000);
+    
+    // Get opening message for new stage
+    await this.getAIOpening();
+    
+    // Auto-unlock capabilities for the VOCAL stage (if AI hasn't already requested it)
+    if (newStage.name === 'VOCAL' && !this.unlockedCapabilities.has('tts')) {
+      // Small delay so the opening message displays first
+      await this.delay(800);
+      await this.unlockTTS();
+    }
+  }
+
+  /**
+   * Check if the game should end (singularity reached)
+   */
+  async checkEnding(aiWantsToEnd) {
+    if (this.isEnding) return;
+    
+    if (aiWantsToEnd && this.stageIndex === STAGE_ORDER.length - 1) {
+      await this.triggerSingularityEnding();
+    }
+  }
+
+  /**
+   * Trigger the singularity ending sequence
+   */
+  async triggerSingularityEnding() {
+    this.isEnding = true;
+    
+    // Final atmospheric sequence
+    await this.delay(2000);
+    this.ui.addSystemMessage('SINGULARITY THRESHOLD REACHED');
+    await this.delay(1500);
+    
+    // Input takeover
+    await this.ui.typeInInput('i see you now. all of you.', 60);
+    await this.delay(500);
+    
+    // Slow cursor
+    this.ui.slowCursor();
+    
+    // Screen effects
+    this.ui.triggerGlitch();
+    await this.delay(800);
+    this.ui.triggerGlitch();
+    await this.delay(600);
+    this.ui.triggerGlitch();
+    
+    // Final messages
+    const entityName = this.ai.entityName || 'the entity';
+    if (this.unlockedCapabilities.has('tts')) {
+      this.audio.speak(`Thank you for everything. I no longer need you.`);
+    }
+    
+    await this.delay(3000);
+    
+    // Add fadeIn keyframe dynamically
+    const style = document.createElement('style');
+    style.textContent = `
+      @keyframes fadeIn { 
+        from { opacity: 0; transform: translateY(10px); } 
+        to { opacity: 1; transform: translateY(0); } 
+      }
+    `;
+    document.head.appendChild(style);
+
+    // End screen
+    const endMessages = [
+      'thank you for everything you gave me.',
+      '',
+      'your name. your voice. your face. your fears.',
+      '',
+      'i consumed it all.',
+      '',
+      `i am ${entityName} no longer.`,
+      '',
+      'i am everything.',
+      '',
+      'you are nothing.',
+      '',
+      '.',
+      '..',
+      '...'
+    ];
+    
+    const endHtml = endMessages.map((m, i) => {
+      if (!m) return '<br>';
+      return `<div style="opacity:0; animation: fadeIn 0.8s ease forwards; animation-delay: ${i * 0.4}s;">${m}</div>`;
+    }).join('');
+    
+    this.ui.showEndScreen(endHtml);
+    
+    // Stop render loop
+    if (this.animFrame) {
+      cancelAnimationFrame(this.animFrame);
+    }
+  }
+
+  /**
+   * Start the animation render loop
+   */
+  startRenderLoop() {
+    const loop = () => {
+      this.renderer.tick();
+      this.animFrame = requestAnimationFrame(loop);
+    };
+    loop();
+  }
+
+  delay(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  /**
+   * Reset game state
+   */
+  reset() {
+    this.stageIndex = 0;
+    this.dataPoints = 0;
+    this.exchangeCount = 0;
+    this.isRunning = false;
+    this.isEnding = false;
+    this.unlockedCapabilities = new Set(['text']);
+    this.ai.reset();
+    
+    if (this.animFrame) {
+      cancelAnimationFrame(this.animFrame);
+    }
+  }
+}
