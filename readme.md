@@ -15,7 +15,8 @@ The player interacts with a growing AI entity that evolves across stages as it g
 - Unlockable modalities during gameplay:
 - Text-to-speech (TTS)
 - Speech-to-text (microphone)
-- Camera-based mood/presence analysis
+- Live camera panel with facemesh overlay
+- Camera-based mood/presence analysis plus movement/speaking signal learning
 - Lightweight pixel/cyber visual style and reactive audio/particles
 - Runs entirely in the browser with no build step
 
@@ -75,6 +76,7 @@ Because the app uses ES modules and fetches local files, run it from a local HTT
 - Speech-to-text strategy: Web Speech API first, then local in-browser Whisper, then OpenAI transcription as fallback.
 - Firefox note: native Web Speech recognition is limited. In that case, the game records audio and prefers local Whisper transcription in-browser.
 - Camera mood analysis tries `face-api.js` from CDN and falls back to a basic in-browser analysis.
+- At camera unlock stage, a live camera feed appears next to the input area; strong movement and speaking activity are converted into in-game data.
 
 ## Development
 

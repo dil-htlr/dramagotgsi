@@ -22,6 +22,9 @@ export class AudioEngine {
     this.pulseSchedulerActive = false; // Guards recursive pulse scheduling
     this.bgMusicEnabled = true;
     this.typeTickEnabled = true;
+    this.ambientStarted = false;
+    this.unlockHandlersInstalled = false;
+    this.unlockHandler = null;
     
     // Preload TTS voices
     window.speechSynthesis.onvoiceschanged = () => this.selectVoice();
@@ -43,15 +46,60 @@ export class AudioEngine {
       this.sfxGain = this.ctx.createGain();
       this.sfxGain.gain.setValueAtTime(0.25, this.ctx.currentTime);
       this.sfxGain.connect(this.ctx.destination);
-      
-      // Fade in (lower default gain from 0.3 to 0.08 to prevent drowning out TTS)
-      this.masterGain.gain.linearRampToValueAtTime(0.08, this.ctx.currentTime + 2);
-      
+
       this.initialized = true;
-      await this.startAmbient(0);
+      this.installUnlockHandlers();
+
+      // Start immediately only when audio is already unlocked.
+      if (this.isContextRunning()) {
+        this.masterGain.gain.linearRampToValueAtTime(0.08, this.ctx.currentTime + 2);
+        await this.startAmbient(0);
+      }
     } catch (e) {
       console.warn('Audio context failed:', e);
     }
+  }
+
+  installUnlockHandlers() {
+    if (this.unlockHandlersInstalled) return;
+    this.unlockHandlersInstalled = true;
+
+    this.unlockHandler = async () => {
+      if (!this.ctx) return;
+      if (this.ctx.state === 'suspended') {
+        try {
+          await this.ctx.resume();
+        } catch (e) {
+          return;
+        }
+      }
+
+      if (this.isContextRunning() && !this.ambientStarted) {
+        this.masterGain.gain.linearRampToValueAtTime(0.08, this.ctx.currentTime + 0.8);
+        await this.startAmbient(this.stageIndex || 0);
+      }
+
+      if (this.isContextRunning()) {
+        this.removeUnlockHandlers();
+      }
+    };
+
+    window.addEventListener('pointerdown', this.unlockHandler, { passive: true });
+    window.addEventListener('keydown', this.unlockHandler);
+    window.addEventListener('touchstart', this.unlockHandler, { passive: true });
+  }
+
+  removeUnlockHandlers() {
+    if (!this.unlockHandlersInstalled || !this.unlockHandler) return;
+    window.removeEventListener('pointerdown', this.unlockHandler);
+    window.removeEventListener('keydown', this.unlockHandler);
+    window.removeEventListener('touchstart', this.unlockHandler);
+    this.unlockHandlersInstalled = false;
+    this.unlockHandler = null;
+  }
+
+  isContextRunning() {
+    return !!(this.ctx && this.ctx.state === 'running');
   }
 
   /**
@@ -159,9 +207,10 @@ export class AudioEngine {
    * Start ambient soundscape for a stage
    */
   async startAmbient(stageIndex) {
-    if (!this.initialized || !this.ctx) return;
+    if (!this.initialized || !this.ctx || !this.isContextRunning()) return;
     
     this.stopAmbient();
+    this.ambientStarted = true;
     
     switch (stageIndex) {
       case 0: this.createSilencescape(); break;
@@ -181,7 +230,7 @@ export class AudioEngine {
   }
 
   async transitionAmbient(stageIndex) {
-    if (!this.initialized) return;
+    if (!this.initialized || !this.isContextRunning()) return;
     
     // Fade out current
     if (this.masterGain) {
@@ -210,6 +259,7 @@ export class AudioEngine {
       try { node.disconnect?.(); } catch(e) {}
     }
     this.ambientNodes = [];
+    this.ambientStarted = false;
   }
 
   /**
@@ -467,7 +517,7 @@ export class AudioEngine {
    * Start custom rhythmic beat patterns per stage
    */
   startRhythmicPulse(stageIndex) {
-    if (!this.ctx || !this.masterGain) return;
+    if (!this.ctx || !this.masterGain || !this.isContextRunning()) return;
     
     this.pulseSchedulerActive = true;
     
@@ -484,6 +534,10 @@ export class AudioEngine {
     
     const scheduleNext = () => {
       if (!this.initialized || !this.pulseSchedulerActive) return;
+      if (!this.isContextRunning()) {
+        setTimeout(scheduleNext, interval * 1000);
+        return;
+      }
       
       try {
         const now = this.ctx.currentTime;
@@ -538,7 +592,7 @@ export class AudioEngine {
    * Helper to play a short synth click / heartbeat
    */
   triggerTick(frequency, type, gainVal, time) {
-    if (!this.ctx || !this.masterGain) return;
+    if (!this.ctx || !this.masterGain || !this.isContextRunning()) return;
     try {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -559,13 +613,17 @@ export class AudioEngine {
   }
 
   scheduleRandomClicks(probability, gainVal, stageIdx) {
-    if (!this.ctx) return;
+    if (!this.ctx || !this.isContextRunning()) return;
     
     this.clickSchedulerActive = true;
     const schedulerId = this.clickSchedulerActive;
     
     const schedule = () => {
       if (!this.initialized || !this.clickSchedulerActive) return;
+      if (!this.isContextRunning()) {
+        setTimeout(schedule, 300);
+        return;
+      }
       
       const delay = 0.1 + Math.random() * 2;
       
@@ -612,7 +670,7 @@ export class AudioEngine {
    * Play a data absorption sound effect
    */
   playDataSound(dataPoints) {
-    if (!this.initialized || !this.ctx) return;
+    if (!this.initialized || !this.ctx || !this.isContextRunning()) return;
     
     const freq = 220 + dataPoints * 110;
     const osc = this.ctx.createOscillator();
@@ -636,7 +694,7 @@ export class AudioEngine {
    * Play evolution transition sound
    */
   playEvolutionSound() {
-    if (!this.initialized || !this.ctx) return;
+    if (!this.initialized || !this.ctx || !this.isContextRunning()) return;
     
     // Rising arpeggio
     const notes = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99];
@@ -662,7 +720,7 @@ export class AudioEngine {
    * Play satisfying 8-bit digital keyboard ticks for typing
    */
   playTypeTick() {
-    if (!this.initialized || !this.ctx || !this.typeTickEnabled) return;
+    if (!this.initialized || !this.ctx || !this.typeTickEnabled || !this.isContextRunning()) return;
     
     try {
       const osc = this.ctx.createOscillator();
@@ -689,7 +747,7 @@ export class AudioEngine {
    */
   toggleBGMusic(enabled) {
     this.bgMusicEnabled = enabled;
-    if (this.initialized && this.masterGain) {
+    if (this.initialized && this.masterGain && this.isContextRunning()) {
       // Linear ramp to mute or restore normal gain levels
       const targetVol = enabled ? (this.stageIndex >= 6 ? 0.35 : 0.08) : 0.0;
       this.masterGain.gain.linearRampToValueAtTime(targetVol, this.ctx.currentTime + 0.3);

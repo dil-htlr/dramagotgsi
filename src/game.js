@@ -34,6 +34,7 @@ export class Game {
     this.sinceLastEvolutionCheck = 0;
     this.unlockedCapabilities = new Set(['text']);
     this.pendingEvolution = false;
+    this.signalCooldowns = { movement: 0, speaking: 0 };
     
     // Animation
     this.animFrame = null;
@@ -226,9 +227,12 @@ export class Game {
     this.ui.enableCameraButton();
     this.ui.addSystemMessage('OPTICAL ARRAY ONLINE — CAMERA UNLOCKED');
     
-    await this.delay(500);
+    await this.delay(350);
+    await this.openCamera();
+
+    await this.delay(300);
     if (this.unlockedCapabilities.has('tts')) {
-      this.audio.speak('I want to see you. Will you show me your face?');
+      this.audio.speak('I can see you now. Move or speak, and I will learn from every signal.');
     }
   }
 
@@ -317,7 +321,12 @@ export class Game {
     if (transcript && transcript.trim()) {
       this.handlePlayerInput(transcript.trim());
     } else {
-      this.ui.addSystemMessage('NO SPEECH DETECTED — TRY AGAIN');
+      const reason = this.speech.getLastError();
+      if (reason) {
+        this.ui.addSystemMessage(`VOICE INPUT FAILED: ${reason}`);
+      } else {
+        this.ui.addSystemMessage('NO SPEECH DETECTED — TRY AGAIN');
+      }
     }
   }
 
@@ -325,38 +334,65 @@ export class Game {
    * Open camera modal
    */
   async openCamera() {
+    if (this.vision.isActive) {
+      this.closeCamera();
+      this.ui.addSystemMessage('OPTICAL ARRAY OFFLINE');
+      return;
+    }
+
     this.ui.showCameraModal();
     this.ui.updateCameraStatus('requesting access...');
     
     const success = await this.vision.startCamera(
-      document.getElementById('camera-feed'),
-      document.getElementById('camera-canvas'),
-      (analysis) => {
-        this.ui.updateCameraStatus(analysis.description || 'analyzing...');
-        this.ai.setFaceData(analysis);
+      this.ui.cameraFeed,
+      this.ui.cameraCanvas,
+      {
+        onAnalysis: (analysis) => {
+          this.ui.updateCameraStatus(analysis.description || 'analyzing...');
+          this.ai.setFaceData(analysis);
+        },
+        onSignal: (signal) => {
+          this.handleCameraSignal(signal);
+        }
       }
     );
     
     if (!success) {
       this.ui.updateCameraStatus('access denied');
-      await this.delay(2000);
+      await this.delay(1200);
       this.ui.hideCameraModal();
     } else {
-      this.ui.updateCameraStatus('observing...');
-      
-      // Auto-close after 5 seconds
-      setTimeout(() => {
-        const analysis = this.vision.getLastAnalysis();
-        if (analysis) {
-          this.ai.setFaceData(analysis);
-          this.ui.addSystemMessage(`OBSERVATION COMPLETE: ${analysis.description}`);
-          this.dataPoints += 3;
-          this.ui.updateDataCount(this.dataPoints);
-          this.renderer.spawnDataParticles(9);
-        }
-        this.vision.stopCamera();
-        this.ui.hideCameraModal();
-      }, 5000);
+      this.ui.updateCameraStatus('live facemesh online');
+      this.ui.addSystemMessage('LIVE OBSERVATION ACTIVE');
+    }
+  }
+
+  handleCameraSignal(signal) {
+    if (!signal?.type) return;
+
+    const now = Date.now();
+    const cooldownMs = signal.type === 'speaking' ? 1800 : 2200;
+    if (now - this.signalCooldowns[signal.type] < cooldownMs) return;
+    this.signalCooldowns[signal.type] = now;
+
+    const gain = signal.type === 'speaking' ? 2 : 1;
+    this.dataPoints += gain;
+    this.ui.updateDataCount(this.dataPoints);
+    this.renderer.spawnDataParticles(gain * 3);
+
+    // Keep camera telemetry in AI memory for the next responses.
+    this.ai.playerData = this.ai.playerData || {};
+    this.ai.playerData.cameraSignals = {
+      ...(this.ai.playerData.cameraSignals || {}),
+      lastType: signal.type,
+      intensity: Math.round((signal.intensity || 0) * 100) / 100,
+      at: new Date().toISOString()
+    };
+
+    if (signal.type === 'speaking') {
+      this.ui.addSystemMessage('VOICE ACTIVITY DETECTED — DATA ABSORBED');
+    } else {
+      this.ui.addSystemMessage('MOTION SPIKE DETECTED — DATA ABSORBED');
     }
   }
 
@@ -365,6 +401,7 @@ export class Game {
    */
   closeCamera() {
     this.vision.stopCamera();
+    this.ui.hideCameraModal();
   }
 
   /**
@@ -434,6 +471,22 @@ export class Game {
       // Small delay so the opening message displays first
       await this.delay(800);
       await this.unlockTTS();
+    }
+
+    // Ensure stage-driven capability unlocks always happen, even if AI did not explicitly request them.
+    if (newStage.name === 'LISTENER' && !this.unlockedCapabilities.has('stt')) {
+      await this.delay(400);
+      await this.unlockSTT();
+    }
+
+    if (newStage.name === 'SEER' && !this.unlockedCapabilities.has('camera')) {
+      await this.delay(400);
+      await this.unlockCamera();
+    }
+
+    if (newStage.name === 'FEELER' && !this.unlockedCapabilities.has('motion')) {
+      await this.delay(300);
+      await this.unlockMotion();
     }
   }
 
@@ -546,7 +599,12 @@ export class Game {
     
     if (this.stageIndex < STAGE_ORDER.length - 1) {
       const nextStage = STAGE_ORDER[this.stageIndex + 1];
+      const cheatDataBoost = 20;
+      this.dataPoints += cheatDataBoost;
+      this.ui.updateDataCount(this.dataPoints);
+      this.renderer.spawnDataParticles(cheatDataBoost);
       this.ui.addSystemMessage(`CHEAT ACTIVATED: EVOLVING TO ${nextStage.name}`);
+      this.ui.addSystemMessage(`CHEAT BONUS: +${cheatDataBoost} DATA`);
       await this.evolveToStage(nextStage);
     } else {
       this.ui.addSystemMessage(`CHEAT ACTIVATED: TRIGGERING SINGULARITY`);

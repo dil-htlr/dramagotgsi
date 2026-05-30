@@ -31,6 +31,8 @@ export class SpeechEngine {
     this.whisperAvailable = true;
     this.whisperModel = 'Xenova/whisper-tiny.en';
     this.whisperReadyNotified = false;
+
+    this.lastError = null;
     
     this.initRecognition();
   }
@@ -104,6 +106,8 @@ export class SpeechEngine {
     if (!this.supported) {
       throw new Error('Speech recognition not supported in this browser');
     }
+
+    this.lastError = null;
     
     this.transcript = '';
     this.onTranscriptUpdate = onUpdate;
@@ -141,6 +145,10 @@ export class SpeechEngine {
         }
       };
 
+      this.mediaRecorder.onerror = (event) => {
+        this.lastError = `MediaRecorder error: ${event?.error?.name || 'unknown'}`;
+      };
+
       this.mediaRecorder.start();
       if (this.onTranscriptUpdate) {
         this.onTranscriptUpdate('listening... tap DONE when finished', false);
@@ -169,17 +177,26 @@ export class SpeechEngine {
     if (this.mode === 'recorder') {
       if (!this.mediaRecorder) return '';
 
-      const stopPromise = new Promise((resolve) => {
-        this.mediaRecorder.onstop = resolve;
-      });
+      if (this.mediaRecorder.state !== 'inactive') {
+        const stopPromise = new Promise((resolve) => {
+          const originalOnStop = this.mediaRecorder.onstop;
+          this.mediaRecorder.onstop = (ev) => {
+            if (typeof originalOnStop === 'function') {
+              originalOnStop(ev);
+            }
+            resolve();
+          };
+        });
 
-      try {
-        this.mediaRecorder.stop();
-      } catch (e) {
-        console.warn('MediaRecorder stop error:', e);
+        try {
+          this.mediaRecorder.stop();
+        } catch (e) {
+          console.warn('MediaRecorder stop error:', e);
+          this.lastError = `Failed to stop recording: ${e?.message || e}`;
+        }
+
+        await this.withTimeout(stopPromise, 3000, 'Recorder stop timed out');
       }
-
-      await stopPromise;
 
       if (this.mediaStream) {
         this.mediaStream.getTracks().forEach(t => t.stop());
@@ -189,7 +206,10 @@ export class SpeechEngine {
       const blob = new Blob(this.audioChunks, { type: this.mediaMimeType });
       this.audioChunks = [];
 
-      if (!blob.size) return '';
+      if (!blob.size) {
+        this.lastError = 'Recorded audio is empty';
+        return '';
+      }
 
       try {
         const text = await this.transcribeWithFallback(blob);
@@ -200,6 +220,7 @@ export class SpeechEngine {
         return this.transcript;
       } catch (e) {
         console.warn('Transcription failed:', e);
+        this.lastError = e?.message || 'Transcription failed';
         return '';
       }
     }
@@ -221,13 +242,21 @@ export class SpeechEngine {
     this.apiKey = apiKey;
   }
 
+  getLastError() {
+    return this.lastError;
+  }
+
   async transcribeWithFallback(audioBlob) {
     if (this.preferLocalWhisper) {
       if (this.onTranscriptUpdate) {
         this.onTranscriptUpdate('transcribing locally...', false);
       }
       try {
-        const localText = await this.transcribeLocally(audioBlob);
+        const localText = await this.withTimeout(
+          this.transcribeLocally(audioBlob),
+          45000,
+          'Local Whisper transcription timed out'
+        );
         if (localText) {
           if (this.onTranscriptUpdate) {
             this.onTranscriptUpdate(localText, true);
@@ -273,16 +302,24 @@ export class SpeechEngine {
           this.onTranscriptUpdate('loading local whisper model...', false);
         }
 
-        const mod = await import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2');
+        const mod = await this.withTimeout(
+          import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2'),
+          20000,
+          'Timed out loading transformers.js'
+        );
         const { pipeline, env } = mod;
 
         // Use browser cache aggressively for model assets.
         env.allowLocalModels = false;
         env.useBrowserCache = true;
 
-        this.whisperPipeline = await pipeline('automatic-speech-recognition', this.whisperModel, {
-          quantized: true
-        });
+        this.whisperPipeline = await this.withTimeout(
+          pipeline('automatic-speech-recognition', this.whisperModel, {
+            quantized: true
+          }),
+          30000,
+          'Timed out loading local Whisper model'
+        );
 
         this.whisperReadyNotified = true;
         return this.whisperPipeline;
@@ -300,8 +337,7 @@ export class SpeechEngine {
 
   async blobToWhisperInput(audioBlob) {
     const arrayBuffer = await audioBlob.arrayBuffer();
-    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
-    const decoded = await audioContext.decodeAudioData(arrayBuffer.slice(0));
+    const decoded = await this.decodeAudioBuffer(arrayBuffer);
 
     const mono = this.mixToMono(decoded);
     const targetSampleRate = 16000;
@@ -309,14 +345,42 @@ export class SpeechEngine {
       ? mono
       : this.downsampleBuffer(mono, decoded.sampleRate, targetSampleRate);
 
-    try {
-      await audioContext.close();
-    } catch (e) {}
-
     return {
       array: samples,
       sampling_rate: targetSampleRate
     };
+  }
+
+  async decodeAudioBuffer(arrayBuffer) {
+    // OfflineAudioContext does not route to speakers and avoids autoplay gating.
+    const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (OfflineCtx) {
+      const offlineCtx = new OfflineCtx(1, 1, 16000);
+      return offlineCtx.decodeAudioData(arrayBuffer.slice(0));
+    }
+
+    // Fallback for older browsers.
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) {
+      throw new Error('No Web Audio API available for local transcription');
+    }
+
+    const audioContext = new Ctx();
+    if (audioContext.state === 'suspended') {
+      try {
+        await audioContext.resume();
+      } catch (e) {
+        // Continue and let decode throw if browser still blocks it.
+      }
+    }
+
+    try {
+      return await audioContext.decodeAudioData(arrayBuffer.slice(0));
+    } finally {
+      try {
+        await audioContext.close();
+      } catch (e) {}
+    }
   }
 
   mixToMono(audioBuffer) {
@@ -392,5 +456,14 @@ export class SpeechEngine {
 
     const data = await response.json();
     return (data?.text || '').trim();
+  }
+
+  withTimeout(promise, timeoutMs, timeoutMessage) {
+    return Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        setTimeout(() => reject(new Error(timeoutMessage)), timeoutMs);
+      })
+    ]);
   }
 }

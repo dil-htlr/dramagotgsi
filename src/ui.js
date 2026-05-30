@@ -18,11 +18,12 @@ export class UI {
     this.stageIndicator = document.getElementById('stage-indicator');
     this.voiceModal = document.getElementById('voice-modal');
     this.cameraModal = document.getElementById('camera-modal');
+    this.cameraInline = document.getElementById('camera-inline');
     this.voiceTranscript = document.getElementById('voice-transcript');
     this.voiceStopBtn = document.getElementById('voice-stop-btn');
-    this.cameraFeed = document.getElementById('camera-feed');
-    this.cameraCanvas = document.getElementById('camera-canvas');
-    this.cameraStatus = document.getElementById('camera-status');
+    this.cameraFeed = document.getElementById('camera-inline-feed') || document.getElementById('camera-feed');
+    this.cameraCanvas = document.getElementById('camera-inline-canvas') || document.getElementById('camera-canvas');
+    this.cameraStatus = document.getElementById('camera-inline-status') || document.getElementById('camera-status');
     this.cameraCloseBtn = document.getElementById('camera-close-btn');
     
     // State
@@ -67,11 +68,13 @@ export class UI {
       if (this.onCameraOpen) this.onCameraOpen();
     });
     
-    // Camera close
-    this.cameraCloseBtn.addEventListener('click', () => {
-      this.hideCameraModal();
-      if (this.onCameraClose) this.onCameraClose();
-    });
+    // Camera close (legacy modal)
+    if (this.cameraCloseBtn) {
+      this.cameraCloseBtn.addEventListener('click', () => {
+        this.hideCameraModal();
+        if (this.onCameraClose) this.onCameraClose();
+      });
+    }
   }
 
   handleSend() {
@@ -264,6 +267,11 @@ export class UI {
    * Show camera modal
    */
   showCameraModal() {
+    if (this.cameraInline) {
+      this.cameraInline.style.display = 'flex';
+      this.cameraInline.classList.add('active');
+      return;
+    }
     if (this.cameraModal) {
       this.cameraModal.style.display = 'flex';
     }
@@ -273,6 +281,10 @@ export class UI {
    * Hide camera modal
    */
   hideCameraModal() {
+    if (this.cameraInline) {
+      this.cameraInline.style.display = 'none';
+      this.cameraInline.classList.remove('active');
+    }
     if (this.cameraModal) {
       this.cameraModal.style.display = 'none';
     }

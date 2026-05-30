@@ -50,18 +50,29 @@
 
       <!-- Input area -->
       <div id="input-area">
-        <div id="input-wrapper">
-          <input
-            type="text"
-            id="text-input"
-            placeholder="respond..."
-            autocomplete="off"
-            maxlength="500"
-            aria-label="Your response to the entity"
-          />
-          <button id="send-btn" title="Send" aria-label="Send message">▶</button>
-          <button id="voice-btn" title="Speak" aria-label="Use voice input" style="display:none;">🎤</button>
-          <button id="camera-btn" title="Show yourself" aria-label="Use camera" style="display:none;">📷</button>
+        <div id="input-row">
+          <div id="input-wrapper">
+            <input
+              type="text"
+              id="text-input"
+              placeholder="respond..."
+              autocomplete="off"
+              maxlength="500"
+              aria-label="Your response to the entity"
+            />
+            <button id="send-btn" title="Send" aria-label="Send message">▶</button>
+            <button id="voice-btn" title="Speak" aria-label="Use voice input" style="display:none;">🎤</button>
+            <button id="camera-btn" title="Toggle camera" aria-label="Toggle camera feed" style="display:none;">📷</button>
+          </div>
+
+          <div id="camera-inline" aria-live="polite" aria-label="Camera observation panel" style="display:none;">
+            <div class="camera-inline-title">OBSERVING</div>
+            <div class="camera-viewport">
+              <video id="camera-inline-feed" autoplay muted playsinline></video>
+              <canvas id="camera-inline-canvas"></canvas>
+            </div>
+            <div id="camera-inline-status">offline</div>
+          </div>
         </div>
         <div id="status-bar">
           <span id="data-counter" class="data-counter">data: <span id="data-count">0</span></span>

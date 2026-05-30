@@ -375,6 +375,72 @@ body.stage-6 #singularity-overlay {
   display: flex;
   gap: 8px;
   align-items: center;
+  flex: 1;
+}
+
+#input-row {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+
+#camera-inline {
+  width: 230px;
+  min-width: 200px;
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.22);
+}
+
+#camera-inline.active {
+  display: flex !important;
+}
+
+.camera-inline-title {
+  font-family: var(--font-pixel);
+  font-size: 7px;
+  color: var(--entity-color);
+  opacity: 0.75;
+  letter-spacing: 0.12em;
+}
+
+.camera-viewport {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--border);
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.65);
+}
+
+#camera-inline-feed,
+#camera-inline-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#camera-inline-feed {
+  object-fit: cover;
+  transform: scaleX(-1);
+  filter: grayscale(28%) contrast(1.12) brightness(0.9);
+}
+
+#camera-inline-canvas {
+  pointer-events: none;
+}
+
+#camera-inline-status {
+  font-family: var(--font-pixel);
+  font-size: 7px;
+  color: var(--entity-color);
+  opacity: 0.8;
+  letter-spacing: 0.08em;
+  min-height: 12px;
 }
 
 #text-input {
@@ -670,6 +736,8 @@ body.stage-6 * {
   #chat-container { padding: 0 8px 8px; }
   .message-bubble { max-width: 95%; }
   .modal-content { padding: 20px; min-width: auto; width: 90%; }
+  #input-row { flex-direction: column; }
+  #camera-inline { width: 100%; min-width: 0; }
 }
 
 /* ── Audio Controls Overlay ─────────────────────────────────────── */
