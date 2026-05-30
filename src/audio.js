@@ -19,6 +19,9 @@ export class AudioEngine {
     this.ttsPitch = 1.0;
     this.isSpeaking = false;
     this.clickSchedulerActive = false; // Guards recursive click scheduling
+    this.pulseSchedulerActive = false; // Guards recursive pulse scheduling
+    this.bgMusicEnabled = true;
+    this.typeTickEnabled = true;
     
     // Preload TTS voices
     window.speechSynthesis.onvoiceschanged = () => this.selectVoice();
@@ -37,8 +40,12 @@ export class AudioEngine {
       this.masterGain.gain.setValueAtTime(0.0, this.ctx.currentTime);
       this.masterGain.connect(this.ctx.destination);
       
-      // Fade in
-      this.masterGain.gain.linearRampToValueAtTime(0.3, this.ctx.currentTime + 2);
+      this.sfxGain = this.ctx.createGain();
+      this.sfxGain.gain.setValueAtTime(0.25, this.ctx.currentTime);
+      this.sfxGain.connect(this.ctx.destination);
+      
+      // Fade in (lower default gain from 0.3 to 0.08 to prevent drowning out TTS)
+      this.masterGain.gain.linearRampToValueAtTime(0.08, this.ctx.currentTime + 2);
       
       this.initialized = true;
       await this.startAmbient(0);
@@ -98,7 +105,7 @@ export class AudioEngine {
   }
 
   /**
-   * Speak text using browser TTS
+   * Speak text using browser TTS with audio ducking
    */
   speak(text, onEnd = null) {
     if (!this.ttsEnabled) return;
@@ -107,26 +114,34 @@ export class AudioEngine {
     // Cancel any current speech
     window.speechSynthesis.cancel();
     
+    // Duck background sounds
+    if (this.initialized && this.masterGain) {
+      this.masterGain.gain.linearRampToValueAtTime(0.015, this.ctx.currentTime + 0.15);
+    }
+    
     const utterance = new SpeechSynthesisUtterance(text);
     if (this.ttsVoice) utterance.voice = this.ttsVoice;
     utterance.rate = this.ttsRate;
     utterance.pitch = this.ttsPitch;
-    utterance.volume = 0.8;
+    utterance.volume = 1.0; // Max volume for clear speech
     
     // Apply distortion for later stages
     if (this.stageIndex >= 5) {
       utterance.rate = this.ttsRate * (0.9 + Math.random() * 0.3);
     }
     
-    utterance.onend = () => {
+    const restoreVolume = () => {
       this.isSpeaking = false;
+      // Restore background volume to normal level for this stage
+      if (this.initialized && this.masterGain) {
+        const targetVol = this.stageIndex >= 6 ? 0.25 : 0.08;
+        this.masterGain.gain.linearRampToValueAtTime(targetVol, this.ctx.currentTime + 0.4);
+      }
       if (onEnd) onEnd();
     };
     
-    utterance.onerror = () => {
-      this.isSpeaking = false;
-      if (onEnd) onEnd();
-    };
+    utterance.onend = restoreVolume;
+    utterance.onerror = restoreVolume;
     
     this.isSpeaking = true;
     window.speechSynthesis.speak(utterance);
@@ -158,6 +173,11 @@ export class AudioEngine {
       case 6: this.createVoidNoise(); break;
       default: this.createSilencescape(); break;
     }
+
+    // Start rhythmic pulse sequencers for stages 0 to 5
+    if (stageIndex <= 5) {
+      this.startRhythmicPulse(stageIndex);
+    }
   }
 
   async transitionAmbient(stageIndex) {
@@ -174,7 +194,9 @@ export class AudioEngine {
     
     if (this.masterGain) {
       this.masterGain.gain.setValueAtTime(0, this.ctx.currentTime);
-      this.masterGain.gain.linearRampToValueAtTime(0.3, this.ctx.currentTime + 2);
+      // Soft ambient background (lower to 0.08, or 0.25 for singularity Stage 6)
+      const targetVol = stageIndex >= 6 ? 0.25 : 0.08;
+      this.masterGain.gain.linearRampToValueAtTime(targetVol, this.ctx.currentTime + 2);
     }
     
     await this.startAmbient(stageIndex);
@@ -182,6 +204,7 @@ export class AudioEngine {
 
   stopAmbient() {
     this.clickSchedulerActive = false; // Stop any recursive click scheduling
+    this.pulseSchedulerActive = false; // Stop any recursive pulse scheduling
     for (const node of this.ambientNodes) {
       try { node.stop?.(); } catch(e) {}
       try { node.disconnect?.(); } catch(e) {}
@@ -190,7 +213,8 @@ export class AudioEngine {
   }
 
   /**
-   * Stage 0: Very quiet, occasional low hum */
+   * Stage 0: Very quiet, occasional low hum
+   */
   createSilencescape() {
     if (!this.ctx) return;
     const osc = this.ctx.createOscillator();
@@ -198,7 +222,7 @@ export class AudioEngine {
     
     osc.type = 'sine';
     osc.frequency.setValueAtTime(40, this.ctx.currentTime);
-    gain.gain.setValueAtTime(0.02, this.ctx.currentTime);
+    gain.gain.setValueAtTime(0.015, this.ctx.currentTime); // Lowered from 0.02
     
     osc.connect(gain);
     gain.connect(this.masterGain);
@@ -228,7 +252,7 @@ export class AudioEngine {
       lfo.frequency.setValueAtTime(0.1 + Math.random() * 0.1, this.ctx.currentTime);
       lfoGain.gain.setValueAtTime(2, this.ctx.currentTime);
       
-      gain.gain.setValueAtTime(0.04, this.ctx.currentTime);
+      gain.gain.setValueAtTime(0.015, this.ctx.currentTime); // Lowered from 0.04
       
       lfo.connect(lfoGain);
       lfoGain.connect(osc.frequency);
@@ -253,7 +277,7 @@ export class AudioEngine {
       
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
-      gain.gain.setValueAtTime(0.025, this.ctx.currentTime);
+      gain.gain.setValueAtTime(0.01, this.ctx.currentTime); // Lowered from 0.025
       
       osc.connect(gain);
       gain.connect(this.masterGain);
@@ -267,7 +291,7 @@ export class AudioEngine {
     const bassGain = this.ctx.createGain();
     bass.type = 'sine';
     bass.frequency.setValueAtTime(65, this.ctx.currentTime);
-    bassGain.gain.setValueAtTime(0.05, this.ctx.currentTime);
+    bassGain.gain.setValueAtTime(0.02, this.ctx.currentTime); // Lowered from 0.05
     bass.connect(bassGain);
     bassGain.connect(this.masterGain);
     bass.start();
@@ -292,7 +316,7 @@ export class AudioEngine {
       lfo.frequency.setValueAtTime(0.3 + Math.random() * 0.5, this.ctx.currentTime);
       lfoGain.gain.setValueAtTime(freq * 0.02, this.ctx.currentTime);
       
-      gain.gain.setValueAtTime(0.02, this.ctx.currentTime);
+      gain.gain.setValueAtTime(0.008, this.ctx.currentTime); // Lowered from 0.02
       
       lfo.connect(lfoGain);
       lfoGain.connect(osc.frequency);
@@ -325,7 +349,7 @@ export class AudioEngine {
       lfo.frequency.setValueAtTime(0.05 + Math.random() * 0.2, this.ctx.currentTime);
       lfoGain.gain.setValueAtTime(freq * 0.05, this.ctx.currentTime);
       
-      gain.gain.setValueAtTime(0.015, this.ctx.currentTime);
+      gain.gain.setValueAtTime(0.006, this.ctx.currentTime); // Lowered from 0.015
       
       // Distortion
       const distortion = this.ctx.createWaveShaper();
@@ -366,7 +390,7 @@ export class AudioEngine {
     noiseFilter.Q.setValueAtTime(0.5, this.ctx.currentTime);
     
     const noiseGain = this.ctx.createGain();
-    noiseGain.gain.setValueAtTime(0.08, this.ctx.currentTime);
+    noiseGain.gain.setValueAtTime(0.025, this.ctx.currentTime); // Lowered from 0.08
     
     noiseSource.connect(noiseFilter);
     noiseFilter.connect(noiseGain);
@@ -385,7 +409,7 @@ export class AudioEngine {
       const gain = this.ctx.createGain();
       osc.type = 'sawtooth';
       osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
-      gain.gain.setValueAtTime(0.008, this.ctx.currentTime);
+      gain.gain.setValueAtTime(0.003, this.ctx.currentTime); // Lowered from 0.008
       const dist = this.ctx.createWaveShaper();
       dist.curve = this.makeDistortionCurve(50);
       osc.connect(dist);
@@ -416,7 +440,7 @@ export class AudioEngine {
     noiseSource.loop = true;
     
     const noiseGain = this.ctx.createGain();
-    noiseGain.gain.setValueAtTime(0.12, this.ctx.currentTime);
+    noiseGain.gain.setValueAtTime(0.1, this.ctx.currentTime); // Slightly lowered from 0.12
     
     noiseSource.connect(noiseGain);
     noiseGain.connect(this.masterGain);
@@ -429,21 +453,116 @@ export class AudioEngine {
     const subGain = this.ctx.createGain();
     sub.type = 'sine';
     sub.frequency.setValueAtTime(20, this.ctx.currentTime);
-    subGain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+    subGain.gain.setValueAtTime(0.2, this.ctx.currentTime); // Lowered from 0.3
     sub.connect(subGain);
     subGain.connect(this.masterGain);
     sub.start();
     this.ambientNodes.push(sub, subGain);
     
     // Raise master gain for overwhelming effect
-    this.masterGain.gain.linearRampToValueAtTime(0.5, this.ctx.currentTime + 3);
+    this.masterGain.gain.linearRampToValueAtTime(0.35, this.ctx.currentTime + 3);
+  }
+
+  /**
+   * Start custom rhythmic beat patterns per stage
+   */
+  startRhythmicPulse(stageIndex) {
+    if (!this.ctx || !this.masterGain) return;
+    
+    this.pulseSchedulerActive = true;
+    
+    let bpm = 60;
+    if (stageIndex === 0) bpm = 48;
+    else if (stageIndex === 1) bpm = 60;
+    else if (stageIndex === 2) bpm = 72;
+    else if (stageIndex === 3) bpm = 80;
+    else if (stageIndex === 4) bpm = 90;
+    else if (stageIndex === 5) bpm = 100;
+    
+    const interval = 60 / bpm;
+    let step = 0;
+    
+    const scheduleNext = () => {
+      if (!this.initialized || !this.pulseSchedulerActive) return;
+      
+      try {
+        const now = this.ctx.currentTime;
+        
+        if (stageIndex === 0) {
+          // Stage 0: Fragile slow single tick heartbeat (48 BPM)
+          this.triggerTick(60, 'sine', 0.015, now);
+        } 
+        else if (stageIndex === 1) {
+          // Stage 1: Warm double-pulse "lub-dub" heartbeat (60 BPM)
+          this.triggerTick(80, 'sine', 0.02, now);
+          this.triggerTick(75, 'sine', 0.015, now + 0.25);
+        }
+        else if (stageIndex === 2) {
+          // Stage 2: Steady pulse (72 BPM) with soft higher chime on off-beats
+          this.triggerTick(110, 'triangle', 0.02, now);
+          if (step % 2 === 1) {
+            this.triggerTick(440, 'sine', 0.008, now + interval / 2);
+          }
+        }
+        else if (stageIndex === 3) {
+          // Stage 3: Glowing rhythmic tick (80 BPM) with syncopation
+          this.triggerTick(130, 'triangle', 0.018, now);
+          if (step % 4 === 2) {
+            this.triggerTick(260, 'sine', 0.008, now + interval / 2);
+          }
+        }
+        else if (stageIndex === 4) {
+          // Stage 4: Irregular / unsettled pulse (90 BPM) simulating distress
+          const randomJitter = (Math.random() - 0.5) * 0.05;
+          this.triggerTick(90 + Math.random() * 20, 'sawtooth', 0.012, now + randomJitter);
+        }
+        else if (stageIndex === 5) {
+          // Stage 5: Heavy industrial clock (100 BPM)
+          this.triggerTick(50, 'sawtooth', 0.025, now);
+          this.triggerTick(800, 'square', 0.005, now + interval / 2);
+        }
+        
+        step = (step + 1) % 16;
+      } catch (e) {
+        this.pulseSchedulerActive = false;
+        return;
+      }
+      
+      setTimeout(scheduleNext, interval * 1000);
+    };
+    
+    scheduleNext();
+  }
+
+  /**
+   * Helper to play a short synth click / heartbeat
+   */
+  triggerTick(frequency, type, gainVal, time) {
+    if (!this.ctx || !this.masterGain) return;
+    try {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      
+      osc.type = type;
+      osc.frequency.setValueAtTime(frequency, time);
+      
+      gain.gain.setValueAtTime(0, time);
+      gain.gain.linearRampToValueAtTime(gainVal, time + 0.005);
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.08);
+      
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      
+      osc.start(time);
+      osc.stop(time + 0.1);
+    } catch (e) {}
   }
 
   scheduleRandomClicks(probability, gainVal, stageIdx) {
     if (!this.ctx) return;
     
     this.clickSchedulerActive = true;
-    const schedulerId = this.clickSchedulerActive; // Snapshot (true)
+    const schedulerId = this.clickSchedulerActive;
     
     const schedule = () => {
       if (!this.initialized || !this.clickSchedulerActive) return;
@@ -508,7 +627,7 @@ export class AudioEngine {
     gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + 0.3);
     
     osc.connect(gain);
-    gain.connect(this.masterGain);
+    gain.connect(this.sfxGain);
     osc.start();
     osc.stop(this.ctx.currentTime + 0.4);
   }
@@ -533,10 +652,55 @@ export class AudioEngine {
       gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
       
       osc.connect(gain);
-      gain.connect(this.masterGain);
+      gain.connect(this.sfxGain);
       osc.start(t);
       osc.stop(t + 0.5);
     }
+  }
+
+  /**
+   * Play satisfying 8-bit digital keyboard ticks for typing
+   */
+  playTypeTick() {
+    if (!this.initialized || !this.ctx || !this.typeTickEnabled) return;
+    
+    try {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      
+      // Warm retro chiptune ticking
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(600 + Math.random() * 200, this.ctx.currentTime);
+      
+      gain.gain.setValueAtTime(0, this.ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(0.015, this.ctx.currentTime + 0.002);
+      gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + 0.015);
+      
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      
+      osc.start();
+      osc.stop(this.ctx.currentTime + 0.02);
+    } catch (e) {}
+  }
+
+  /**
+   * Toggle background music (masterGain) on/off
+   */
+  toggleBGMusic(enabled) {
+    this.bgMusicEnabled = enabled;
+    if (this.initialized && this.masterGain) {
+      // Linear ramp to mute or restore normal gain levels
+      const targetVol = enabled ? (this.stageIndex >= 6 ? 0.35 : 0.08) : 0.0;
+      this.masterGain.gain.linearRampToValueAtTime(targetVol, this.ctx.currentTime + 0.3);
+    }
+  }
+
+  /**
+   * Toggle typing ticks on/off
+   */
+  toggleTypeTick(enabled) {
+    this.typeTickEnabled = enabled;
   }
 
   delay(ms) {

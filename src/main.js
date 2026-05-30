@@ -49,6 +49,7 @@ async function animateBoot(messages) {
  */
 async function startGame(apiKey) {
   game = new Game(apiKey);
+  console.log('%c[ DEV CHEAT: Press Ctrl + Shift + ArrowRight to forcefully skip levels / evolve the entity ]', 'color: #ff00ff; font-weight: bold; font-family: monospace; font-size: 11px;');
   
   // Animate boot
   await animateBoot([

@@ -671,3 +671,40 @@ body.stage-6 * {
   .message-bubble { max-width: 95%; }
   .modal-content { padding: 20px; min-width: auto; width: 90%; }
 }
+
+/* ── Audio Controls Overlay ─────────────────────────────────────── */
+#audio-controls {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  gap: 8px;
+  z-index: 90;
+}
+
+#audio-controls button {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 6px 10px;
+  background: var(--chat-bg);
+  border: 1px solid var(--border);
+  color: var(--entity-color);
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: all 0.3s ease;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  outline: none;
+}
+
+#audio-controls button:hover {
+  border-color: var(--entity-color);
+  box-shadow: 0 0 10px var(--entity-glow);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+#audio-controls button.muted {
+  opacity: 0.4;
+  color: var(--text);
+  text-decoration: line-through;
+}

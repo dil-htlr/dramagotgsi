@@ -44,6 +44,14 @@ export class Game {
     this.ui.onVoiceStop = () => this.stopVoiceInput();
     this.ui.onCameraOpen = () => this.openCamera();
     this.ui.onCameraClose = () => this.closeCamera();
+
+    // Cheat key: Ctrl + Shift + ArrowRight to evolve
+    window.addEventListener('keydown', (e) => {
+      if (e.ctrlKey && e.shiftKey && e.key === 'ArrowRight') {
+        e.preventDefault();
+        this.cheatEvolve();
+      }
+    });
   }
 
   /**
@@ -520,6 +528,22 @@ export class Game {
 
   delay(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  /**
+   * Cheat evolve to next stage
+   */
+  async cheatEvolve() {
+    if (this.isEnding || !this.isRunning) return;
+    
+    if (this.stageIndex < STAGE_ORDER.length - 1) {
+      const nextStage = STAGE_ORDER[this.stageIndex + 1];
+      this.ui.addSystemMessage(`CHEAT ACTIVATED: EVOLVING TO ${nextStage.name}`);
+      await this.evolveToStage(nextStage);
+    } else {
+      this.ui.addSystemMessage(`CHEAT ACTIVATED: TRIGGERING SINGULARITY`);
+      await this.triggerSingularityEnding();
+    }
   }
 
   /**
