@@ -21,7 +21,7 @@ export class Game {
     this.ai = new AIEngine(apiKey);
     this.renderer = new Renderer(document.getElementById('entity-canvas'));
     this.audio = new AudioEngine();
-    this.speech = new SpeechEngine();
+    this.speech = new SpeechEngine(apiKey);
     this.vision = new VisionEngine();
     this.ui = new UI();
     
@@ -290,26 +290,34 @@ export class Game {
     }
     
     this.ui.showVoiceModal();
-    
-    await this.speech.startListening(
-      (transcript, isFinal) => {
-        this.ui.updateVoiceTranscript(transcript);
-      },
-      (finalTranscript) => {
-        // Auto-submit on final
-      }
-    );
+
+    try {
+      await this.speech.startListening(
+        (transcript, isFinal) => {
+          this.ui.updateVoiceTranscript(transcript);
+        },
+        (finalTranscript) => {
+          // Auto-submit on final
+        }
+      );
+    } catch (e) {
+      console.warn('Voice input start failed:', e);
+      this.ui.hideVoiceModal();
+      this.ui.addSystemMessage('VOICE INPUT FAILED — CHECK MIC PERMISSIONS');
+    }
   }
 
   /**
    * Stop voice input and submit
    */
-  stopVoiceInput() {
-    const transcript = this.speech.stopListening();
+  async stopVoiceInput() {
+    const transcript = await this.speech.stopListening();
     this.ui.hideVoiceModal();
     
     if (transcript && transcript.trim()) {
       this.handlePlayerInput(transcript.trim());
+    } else {
+      this.ui.addSystemMessage('NO SPEECH DETECTED — TRY AGAIN');
     }
   }
 
