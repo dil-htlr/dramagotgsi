@@ -12,6 +12,8 @@ export class UI {
     this.sendBtn = document.getElementById('send-btn');
     this.voiceBtn = document.getElementById('voice-btn');
     this.cameraBtn = document.getElementById('camera-btn');
+    this.musicBtn = document.getElementById('toggle-music-btn');
+    this.ticksBtn = document.getElementById('toggle-ticks-btn');
     this.thinkingIndicator = document.getElementById('thinking-indicator');
     this.dataCount = document.getElementById('data-count');
     this.entityNameDisplay = document.getElementById('entity-name-display');
@@ -30,6 +32,8 @@ export class UI {
     this.isThinking = false;
     this.entityName = null;
     this.currentTypewriterAbort = null;
+    this.musicEnabled = true;
+    this.ticksEnabled = true;
     
     // Callbacks
     this.onSend = null;
@@ -37,6 +41,9 @@ export class UI {
     this.onVoiceStop = null;
     this.onCameraOpen = null;
     this.onCameraClose = null;
+    this.onToggleMusic = null;
+    this.onToggleTicks = null;
+    this.onTypeTick = null;
     
     this.setupEventListeners();
   }
@@ -67,6 +74,23 @@ export class UI {
     this.cameraBtn.addEventListener('click', () => {
       if (this.onCameraOpen) this.onCameraOpen();
     });
+
+    // Audio controls
+    if (this.musicBtn) {
+      this.musicBtn.addEventListener('click', () => {
+        this.musicEnabled = !this.musicEnabled;
+        this.setMusicEnabled(this.musicEnabled);
+        if (this.onToggleMusic) this.onToggleMusic(this.musicEnabled);
+      });
+    }
+
+    if (this.ticksBtn) {
+      this.ticksBtn.addEventListener('click', () => {
+        this.ticksEnabled = !this.ticksEnabled;
+        this.setTicksEnabled(this.ticksEnabled);
+        if (this.onToggleTicks) this.onToggleTicks(this.ticksEnabled);
+      });
+    }
     
     // Camera close (legacy modal)
     if (this.cameraCloseBtn) {
@@ -133,6 +157,9 @@ export class UI {
           
           if (i <= text.length) {
             bubbleEl.textContent = text.substring(0, i);
+            if (i > 0 && i <= text.length && this.onTypeTick) {
+              this.onTypeTick();
+            }
             i++;
             this.scrollToBottom();
             setTimeout(type, speed);
@@ -304,6 +331,24 @@ export class UI {
    */
   setBodyStage(stageIndex) {
     document.body.className = `stage-${stageIndex}`;
+  }
+
+  setMusicEnabled(enabled) {
+    this.musicEnabled = enabled;
+    if (!this.musicBtn) return;
+
+    this.musicBtn.textContent = enabled ? '🔊 music' : '🔇 music';
+    this.musicBtn.classList.toggle('muted', !enabled);
+    this.musicBtn.setAttribute('aria-pressed', String(!enabled));
+  }
+
+  setTicksEnabled(enabled) {
+    this.ticksEnabled = enabled;
+    if (!this.ticksBtn) return;
+
+    this.ticksBtn.textContent = enabled ? '🔊 ticks' : '🔇 ticks';
+    this.ticksBtn.classList.toggle('muted', !enabled);
+    this.ticksBtn.setAttribute('aria-pressed', String(!enabled));
   }
 
   /**

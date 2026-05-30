@@ -36,27 +36,55 @@ export class AudioEngine {
    */
   async initialize() {
     if (this.initialized) return;
-    
+
+    this.initialized = true;
+    this.installUnlockHandlers();
+
+    // If this call happened after a user gesture, unlock immediately.
+    if (navigator.userActivation?.hasBeenActive) {
+      await this.tryUnlockAudio();
+    }
+  }
+
+  setupAudioGraph() {
+    if (this.ctx) return;
+
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) {
+      throw new Error('Web Audio API not supported');
+    }
+
+    this.ctx = new Ctx();
+    this.masterGain = this.ctx.createGain();
+    this.masterGain.gain.setValueAtTime(0.0, this.ctx.currentTime);
+    this.masterGain.connect(this.ctx.destination);
+
+    this.sfxGain = this.ctx.createGain();
+    this.sfxGain.gain.setValueAtTime(0.25, this.ctx.currentTime);
+    this.sfxGain.connect(this.ctx.destination);
+  }
+
+  async tryUnlockAudio() {
     try {
-      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-      this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.setValueAtTime(0.0, this.ctx.currentTime);
-      this.masterGain.connect(this.ctx.destination);
-      
-      this.sfxGain = this.ctx.createGain();
-      this.sfxGain.gain.setValueAtTime(0.25, this.ctx.currentTime);
-      this.sfxGain.connect(this.ctx.destination);
-
-      this.initialized = true;
-      this.installUnlockHandlers();
-
-      // Start immediately only when audio is already unlocked.
-      if (this.isContextRunning()) {
-        this.masterGain.gain.linearRampToValueAtTime(0.08, this.ctx.currentTime + 2);
-        await this.startAmbient(0);
-      }
+      this.setupAudioGraph();
     } catch (e) {
       console.warn('Audio context failed:', e);
+      return;
+    }
+
+    if (!this.ctx) return;
+
+    if (this.ctx.state === 'suspended') {
+      try {
+        await this.ctx.resume();
+      } catch (e) {
+        return;
+      }
+    }
+
+    if (this.isContextRunning() && !this.ambientStarted) {
+      this.masterGain.gain.linearRampToValueAtTime(this.getTargetBgVolume(), this.ctx.currentTime + 0.8);
+      await this.startAmbient(this.stageIndex || 0);
     }
   }
 
@@ -65,19 +93,7 @@ export class AudioEngine {
     this.unlockHandlersInstalled = true;
 
     this.unlockHandler = async () => {
-      if (!this.ctx) return;
-      if (this.ctx.state === 'suspended') {
-        try {
-          await this.ctx.resume();
-        } catch (e) {
-          return;
-        }
-      }
-
-      if (this.isContextRunning() && !this.ambientStarted) {
-        this.masterGain.gain.linearRampToValueAtTime(0.08, this.ctx.currentTime + 0.8);
-        await this.startAmbient(this.stageIndex || 0);
-      }
+      await this.tryUnlockAudio();
 
       if (this.isContextRunning()) {
         this.removeUnlockHandlers();
@@ -145,6 +161,13 @@ export class AudioEngine {
     }
   }
 
+  getTargetBgVolume() {
+    if (!this.bgMusicEnabled) return 0.0;
+    if (this.stageIndex <= 2) return 0.15;
+    if (this.stageIndex >= 6) return 0.35;
+    return 0.10;
+  }
+
   /**
    * Enable TTS
    */
@@ -182,7 +205,7 @@ export class AudioEngine {
       this.isSpeaking = false;
       // Restore background volume to normal level for this stage
       if (this.initialized && this.masterGain) {
-        const targetVol = this.stageIndex >= 6 ? 0.25 : 0.08;
+        const targetVol = this.getTargetBgVolume();
         this.masterGain.gain.linearRampToValueAtTime(targetVol, this.ctx.currentTime + 0.4);
       }
       if (onEnd) onEnd();
@@ -243,8 +266,8 @@ export class AudioEngine {
     
     if (this.masterGain) {
       this.masterGain.gain.setValueAtTime(0, this.ctx.currentTime);
-      // Soft ambient background (lower to 0.08, or 0.25 for singularity Stage 6)
-      const targetVol = stageIndex >= 6 ? 0.25 : 0.08;
+      // Stage-aware background level, stronger in early stages.
+      const targetVol = this.getTargetBgVolume();
       this.masterGain.gain.linearRampToValueAtTime(targetVol, this.ctx.currentTime + 2);
     }
     
@@ -728,17 +751,17 @@ export class AudioEngine {
       
       // Warm retro chiptune ticking
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(600 + Math.random() * 200, this.ctx.currentTime);
+      osc.frequency.setValueAtTime(750 + Math.random() * 260, this.ctx.currentTime);
       
       gain.gain.setValueAtTime(0, this.ctx.currentTime);
-      gain.gain.linearRampToValueAtTime(0.015, this.ctx.currentTime + 0.002);
-      gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + 0.015);
+      gain.gain.linearRampToValueAtTime(0.035, this.ctx.currentTime + 0.0015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + 0.03);
       
       osc.connect(gain);
       gain.connect(this.sfxGain);
       
       osc.start();
-      osc.stop(this.ctx.currentTime + 0.02);
+      osc.stop(this.ctx.currentTime + 0.035);
     } catch (e) {}
   }
 
@@ -748,8 +771,8 @@ export class AudioEngine {
   toggleBGMusic(enabled) {
     this.bgMusicEnabled = enabled;
     if (this.initialized && this.masterGain && this.isContextRunning()) {
-      // Linear ramp to mute or restore normal gain levels
-      const targetVol = enabled ? (this.stageIndex >= 6 ? 0.35 : 0.08) : 0.0;
+      // Linear ramp to mute or restore stage-aware gain levels.
+      const targetVol = enabled ? this.getTargetBgVolume() : 0.0;
       this.masterGain.gain.linearRampToValueAtTime(targetVol, this.ctx.currentTime + 0.3);
     }
   }

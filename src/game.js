@@ -45,6 +45,9 @@ export class Game {
     this.ui.onVoiceStop = () => this.stopVoiceInput();
     this.ui.onCameraOpen = () => this.openCamera();
     this.ui.onCameraClose = () => this.closeCamera();
+    this.ui.onToggleMusic = (enabled) => this.audio.toggleBGMusic(enabled);
+    this.ui.onToggleTicks = (enabled) => this.audio.toggleTypeTick(enabled);
+    this.ui.onTypeTick = () => this.audio.playTypeTick();
 
     // Cheat key: Ctrl + Shift + ArrowRight to evolve
     window.addEventListener('keydown', (e) => {
@@ -71,6 +74,8 @@ export class Game {
     
     // Initialize audio (requires user gesture — already happened with click on boot screen)
     await this.audio.initialize();
+    this.ui.setMusicEnabled(this.audio.bgMusicEnabled);
+    this.ui.setTicksEnabled(this.audio.typeTickEnabled);
     
     // Show game screen
     this.ui.showScreen('game-screen');
