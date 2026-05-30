@@ -78,6 +78,22 @@ Because the app uses ES modules and fetches local files, run it from a local HTT
 - Camera mood analysis tries `face-api.js` from CDN and falls back to a basic in-browser analysis.
 - At camera unlock stage, a live camera feed appears next to the input area; strong movement and speaking activity are converted into in-game data.
 
+## Hosted Demo Safety
+
+- If deployed on GitHub Pages, leave `openai-key.txt` empty or with a placeholder value.
+- The app already falls back to a boot-screen key prompt if no valid key is found.
+- User-entered keys are still used in browser runtime, so treat this as demo-level security only.
+- Recommend using temporary or usage-limited API keys for public demos.
+
+## GitHub Pages Deployment
+
+This repository includes a GitHub Actions workflow to deploy the static site to GitHub Pages on pushes to `main`.
+
+1. Push this repository to GitHub.
+2. In repository settings, open Pages and set Source to `GitHub Actions`.
+3. Ensure `openai-key.txt` does not contain a real key.
+4. Push to `main` and wait for the `Deploy static site to GitHub Pages` workflow.
+
 ## Development
 
 There is no build pipeline required. Edit files and refresh the browser.
