@@ -1,11 +1,12 @@
 /**
- * ai-engine.js — OpenAI API Integration
+ * ai-engine.js — LLM Integration
  * 
- * Manages all communication with GPT, system prompt selection,
- * conversation history, and structured response parsing.
+ * Manages all communication with the configured LLM provider,
+ * system prompt selection, conversation history, and structured response parsing.
  */
 
 import { STAGE_ORDER } from './evolution.js';
+import { createLLMProvider } from './llm-providers.js';
 
 // ── System Prompts per Evolution Stage ────────────────────────────
 
@@ -101,12 +102,9 @@ After sufficient data (dataPointsGained should be 0 at this point), set wantsToE
 // ── AI Engine Class ────────────────────────────────────────────────
 
 export class AIEngine {
-  constructor(apiKey) {
-    this.apiKey = apiKey;
-    // Try gpt-4.1-nano (closest to the readme's gpt-5.4-nano); fallback to gpt-4o-mini
-    // The model will auto-degrade on first failed call (see callOpenAI)
-    this.model = 'gpt-4.1-nano';
-    this.fallbackModel = 'gpt-4o-mini';
+  constructor(llmConfig) {
+    this.provider = createLLMProvider(llmConfig);
+    this.nameModel = llmConfig?.nameModel || null;
     this.conversationHistory = [];
     this.currentStage = 'ENTITY_0';
     this.entityName = null;
@@ -114,6 +112,12 @@ export class AIEngine {
     this.playerData = {};         // Accumulated data about the player
     this.totalExchanges = 0;
     this.lastFaceData = null;     // Camera analysis data
+  }
+
+  async initialize() {
+    if (typeof this.provider.initialize === 'function') {
+      await this.provider.initialize();
+    }
   }
 
   /**
@@ -209,14 +213,11 @@ export class AIEngine {
     }
 
     try {
-      // Try primary model, fall back gracefully
-      let response = await this.callOpenAI(messages, this.model);
-      
-      if (!response) {
-        // Primary model not available — degrade to fallback
-        this.model = this.fallbackModel;
-        response = await this.callOpenAI(messages, this.model);
-      }
+      const response = await this.provider.chat(messages, {
+        temperature: 0.85,
+        maxTokens: 400,
+        json: true
+      });
 
       const parsed = this.parseResponse(response);
       
@@ -238,37 +239,6 @@ export class AIEngine {
       console.error('AI Engine error:', error);
       return this.getFallbackResponse();
     }
-  }
-
-  /**
-   * Call OpenAI API
-   */
-  async callOpenAI(messages, model) {
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${this.apiKey}`
-      },
-      body: JSON.stringify({
-        model: model,
-        messages: messages,
-        temperature: 0.85,
-        max_tokens: 400,
-        response_format: { type: 'json_object' }
-      })
-    });
-
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      if (err.error?.code === 'model_not_found') {
-        return null; // Signal to try fallback
-      }
-      throw new Error(`OpenAI API error: ${response.status} ${err.error?.message || ''}`);
-    }
-
-    const data = await response.json();
-    return data.choices[0]?.message?.content || null;
   }
 
   /**
@@ -335,26 +305,15 @@ export class AIEngine {
       Context: ${JSON.stringify(this.conversationHistory.slice(0, 6))}
       
       Respond with ONLY the name, nothing else. No explanation.`;
-      
-      const response = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.apiKey}`
-        },
-        body: JSON.stringify({
-          model: this.model,
-          messages: [{ role: 'user', content: prompt }],
-          temperature: 1.0,
-          max_tokens: 20
-        })
+
+      const response = await this.provider.completeText(prompt, {
+        temperature: 1.0,
+        maxTokens: 20,
+        model: this.nameModel
       });
-      
-      if (response.ok) {
-        const data = await response.json();
-        const name = data.choices[0]?.message?.content?.trim().replace(/[^A-Z0-9]/gi, '').toUpperCase();
-        return name && name.length > 0 ? name : this.getRandomName();
-      }
+
+      const name = response?.trim().replace(/[^A-Z0-9]/gi, '').toUpperCase();
+      return name && name.length > 0 ? name : this.getRandomName();
     } catch (e) {
       // Fall through to random name
     }

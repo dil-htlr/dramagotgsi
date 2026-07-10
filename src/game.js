@@ -14,14 +14,14 @@ import { VisionEngine } from './vision.js';
 import { UI } from './ui.js';
 
 export class Game {
-  constructor(apiKey) {
-    this.apiKey = apiKey;
+  constructor(runtimeConfig = {}) {
+    this.runtimeConfig = runtimeConfig;
     
     // Core systems
-    this.ai = new AIEngine(apiKey);
+    this.ai = new AIEngine(runtimeConfig.llm);
     this.renderer = new Renderer(document.getElementById('entity-canvas'));
     this.audio = new AudioEngine();
-    this.speech = new SpeechEngine(apiKey);
+    this.speech = new SpeechEngine(runtimeConfig.openaiApiKey || null);
     this.vision = new VisionEngine();
     this.ui = new UI();
     
@@ -63,6 +63,8 @@ export class Game {
    */
   async start() {
     this.isRunning = true;
+
+    await this.ai.initialize();
     
     // Start render loop
     this.startRenderLoop();
